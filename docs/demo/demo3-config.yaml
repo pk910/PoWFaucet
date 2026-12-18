@@ -118,8 +118,6 @@ modules:
 
     # RPC Host for ENS name resolver (mainnet)
     rpcHost: "https://rpc.flashbots.net/"
-    # Custom ENS Resolver contract address
-    #ensAddr: "0x"
     
     # require ENS name
     required: false
