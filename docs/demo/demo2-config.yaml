@@ -139,8 +139,8 @@ modules:
 
     # RPC Host for ENS name resolver (mainnet)
     rpcHost: "https://rpc.flashbots.net/"
-    # Custom ENS Resolver contract address
-    #ensAddr: "0x"
+    # ENS Universal Resolver address override (default: mainnet Universal Resolver 0xeeeeeeee14d718c2b47d9923deab1335e144eeee)
+    #universalResolver: "0x"
     
     # require ENS name
     required: true

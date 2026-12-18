@@ -3,12 +3,14 @@ import { BaseModule } from "../BaseModule.js";
 import { ModuleHookAction } from "../ModuleManager.js";
 import { defaultConfig, IEnsNameConfig } from './EnsNameConfig.js';
 import { FaucetError } from '../../common/FaucetError.js';
-import { ContractCaller, EthRpcClient, namehash, normalize, rpcErrorString } from '../../eth/rpc/index.js';
+import { FaucetLogLevel, FaucetProcess } from '../../common/FaucetProcess.js';
+import { ServiceManager } from '../../common/ServiceManager.js';
+import { EthRpcClient, rpcErrorString } from '../../eth/rpc/index.js';
 
-const ENS_MAINNET_REGISTRY = "0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e";
-const ENS_REGISTRY_ABI = ["function resolver(bytes32 node) view returns (address)"];
-const ENS_RESOLVER_ABI = ["function addr(bytes32 node) view returns (address)"];
+// ENS Universal Resolver (mainnet)
+export const ENS_UNIVERSAL_RESOLVER = "0xeeeeeeee14d718c2b47d9923deab1335e144eeee";
 const ZERO_ADDRESS = /^0x0{40}$/i;
+const HEX_ADDRESS = /^0x[0-9a-f]{40}$/i;
 
 export class EnsNameModule extends BaseModule<IEnsNameConfig> {
   protected readonly moduleDefaultConfig = defaultConfig;
@@ -41,34 +43,24 @@ export class EnsNameModule extends BaseModule<IEnsNameConfig> {
 
   private initEnsResolver() {
     this.client = EthRpcClient.fromRpcHost(this.moduleConfig.rpcHost);
+    if((this.moduleConfig as any).ensAddr)
+      ServiceManager.GetService(FaucetProcess).emitLog(FaucetLogLevel.WARNING, "ensname: 'ensAddr' is no longer supported and will be ignored. Names are resolved through the ENS Universal Resolver (set 'universalResolver' to override its address).");
   }
 
   /**
    * The address a name points to, lower-cased, or null when it points nowhere.
-   * With a Universal Resolver configured, the resolver does the walk (and reaches wildcard and
-   * offchain names); otherwise registry.resolver(node) then resolver.addr(node).
+   * Resolution goes through the ENS Universal Resolver, which handles wildcard, offchain (CCIP-read)
+   * and DNS names as well as regular onchain names.
    */
   public async resolveName(name: string): Promise<string | null> {
-    if(this.moduleConfig.universalResolver) {
-      let addr = await this.client.getEnsAddress(name, this.moduleConfig.universalResolver);
-      return addr && !ZERO_ADDRESS.test(addr) ? addr.toLowerCase() : null;
-    }
-    let node = namehash(normalize(name));
-    let registry = new ContractCaller(this.client, this.moduleConfig.ensAddr || ENS_MAINNET_REGISTRY, ENS_REGISTRY_ABI);
-    let resolverAddr = await registry.call("resolver", [node]) as string;
-    if(!resolverAddr || ZERO_ADDRESS.test(resolverAddr))
-      return null;
-    let resolver = new ContractCaller(this.client, resolverAddr, ENS_RESOLVER_ABI);
-    let addr = await resolver.call("addr", [node]) as string;
-    if(!addr || ZERO_ADDRESS.test(addr))
-      return null;
-    return addr.toLowerCase();
+    let addr = await this.client.getEnsAddress(name, this.moduleConfig.universalResolver || ENS_UNIVERSAL_RESOLVER);
+    return addr && !ZERO_ADDRESS.test(addr) ? addr.toLowerCase() : null;
   }
 
   private async processSessionStart(session: FaucetSession, userInput: any): Promise<void> {
     let targetAddr: string = userInput.addr;
     let isEnsName = false;
-    if(typeof targetAddr === "string" && targetAddr.match(/^[-a-zA-Z0-9@:%._\+~#=]{1,256}\.eth$/)) {
+    if(typeof targetAddr === "string" && isEnsNameInput(targetAddr)) {
       let resolved: string | null;
       try {
         resolved = await this.resolveName(targetAddr);
@@ -86,4 +78,9 @@ export class EnsNameModule extends BaseModule<IEnsNameConfig> {
     }
   }
 
+}
+
+/** Anything that looks like a dotted name (not a hex address) is treated as an ENS name, so DNS names (e.g. "example.com") resolve too. */
+function isEnsNameInput(input: string): boolean {
+  return input.length <= 256 && !HEX_ADDRESS.test(input) && /^[^\s./\\]+(\.[^\s./\\]+)+$/u.test(input);
 }
