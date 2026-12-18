@@ -8,6 +8,7 @@ import { ModuleManager } from '../../src/modules/ModuleManager.js';
 import { SessionManager } from '../../src/session/SessionManager.js';
 import { faucetConfig } from '../../src/config/FaucetConfig.js';
 import { FaucetError } from '../../src/common/FaucetError.js';
+import { FaucetLogLevel, FaucetProcess } from '../../src/common/FaucetProcess.js';
 import { FaucetWebApi } from '../../src/webserv/FaucetWebApi.js';
 import { IEnsNameConfig } from '../../src/modules/ensname/EnsNameConfig.js';
 import { FakeProvider } from '../stubs/FakeProvider.js';
@@ -142,6 +143,21 @@ describe("Faucet module: ensname", () => {
       addr: "pk910.eth",
     });
     expect(testSession.getTargetAddr()).to.equal("0x332e43696a505ef45b9319973785f837ce5267b9", "unexpected target address");
+  });
+
+  it("Warns about the removed ensAddr option", async () => {
+    faucetConfig.modules["ensname"] = {
+      enabled: true,
+      rpcHost: fakeProvider,
+      universalResolver: null,
+      required: false,
+      ensAddr: "0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e",
+    } as IEnsNameConfig & { ensAddr: string };
+    fakeProvider.injectResponse("net_version", "5");
+    let emitLog = sinon.spy(ServiceManager.GetService(FaucetProcess), "emitLog");
+    await ServiceManager.GetService(ModuleManager).initialize();
+    let warned = emitLog.getCalls().some((call) => call.args[0] === FaucetLogLevel.WARNING && String(call.args[1]).includes("ensAddr"));
+    expect(warned).to.equal(true, "no warning for ensAddr");
   });
 
   it("Start session without required ENS name", async () => {

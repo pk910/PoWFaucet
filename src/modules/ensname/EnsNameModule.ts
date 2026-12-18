@@ -43,7 +43,7 @@ export class EnsNameModule extends BaseModule<IEnsNameConfig> {
 
   private initEnsResolver() {
     this.client = EthRpcClient.fromRpcHost(this.moduleConfig.rpcHost);
-    if((this.moduleConfig as any).ensAddr)
+    if("ensAddr" in this.moduleConfig && this.moduleConfig.ensAddr)
       ServiceManager.GetService(FaucetProcess).emitLog(FaucetLogLevel.WARNING, "ensname: 'ensAddr' is no longer supported and will be ignored. Names are resolved through the ENS Universal Resolver (set 'universalResolver' to override its address).");
   }
 
