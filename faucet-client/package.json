@@ -31,7 +31,7 @@
     "css-loader": "^7.1.2",
     "mini-css-extract-plugin": "^2.9.1",
     "minimizer-webpack-plugin": "^5.6.1",
-    "sass": "^1.77.8",
+    "sass": "^2.2.0",
     "sass-loader": "^17.0.0",
     "style-loader": "^4.0.0",
     "typescript": "^7.0.2",
